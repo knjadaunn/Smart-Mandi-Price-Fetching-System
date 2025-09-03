@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mandi Price Dashboard</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #09dee25a;
+      margin: 0;
+      padding: 0;
+    }
+
+    .header {
+      background-color: #5d820f;
+      color: white;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+    }
+
+    .header .title {
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .header .user-info {
+      display: flex;
+      align-items: center;
+    }
+
+    .header .username {
+      margin-right: 10px;
+    }
+
+    .header img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid white;
+      object-fit: cover;
+    }
+
+    .nav-tabs {
+      display: flex;
+      background: #127219;
+      color: white;
+    }
+
+    .nav-tabs button {
+      flex: 1;
+      padding: 15px;
+      border: rgb(36, 58, 199);
+      
+      background: #16da7e;
+      color: white;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .nav-tabs button.active {
+      background: #16da7e;
+      font-weight: bold;
+    }
+
+    .tab-content {
+      display: none;
+      padding: 30px;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    h2 {
+      color: #2e7d68;
+      margin-top: 0;
+    }
+
+    select, button {
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 16px;
+      width: 100%;
+      max-width: 300px;
+    }
+
+    .result, table {
+      margin-top: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    th {
+      background: #4caf50;
+      color: white;
+    }
+
+    .result {
+      padding: 10px;
+      background: #e8f4ea;
+      border-left: 5px solid #4CAF50;
+    }
+
+    .status {
+      margin-top: 10px;
+      color: #d32f2f;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title">🌾 Mandi Price Dashboard</div>
+    <div class="user-info">
+      <span class="username">Hi, <strong id="userDisplay"></strong></span>
+      <img src="https://i.pravatar.cc/150?img=3" alt="User Image" />
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <button onclick="switchTab('pricesTab')" class="active">Check Mandi Prices</button>
+    <button onclick="switchTab('maxMinTab')">Check Max and Min</button>
+  </div>
+
+  <!-- Check Mandi Prices Tab -->
+  <div class="tab-content active" id="pricesTab">
+    <h2>Check Mandi Prices</h2>
+    <label>Select State:</label>
+    <select id="state1" onchange="populateCommodities('1')">
+      <option value="">-- Select State --</option>
+    </select>
+
+    <label>Select Commodity:</label>
+    <select id="commodity1" disabled></select>
+    <br>
+    <button onclick="fetchPrices()">Get Prices</button>
+
+    <p id="status1" class="status"></p>
+
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th>State</th>
+          <th>District</th>
+          <th>Market</th>
+          <th>Commodity</th>
+          <th>Variety</th>
+          <th>Min Price</th>
+          <th>Max Price</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Check Max and Min Tab -->
+  <div class="tab-content" id="maxMinTab">
+    <h2>Check Max & Min Crop Price</h2>
+    <label>Select State:</label>
+    <select id="state2" onchange="populateCommodities('2')">
+      <option value="">-- Select State --</option>
+    </select>
+
+    <label>Select Commodity:</label>
+    <select id="commodity2" disabled></select>
+    <br>
+    <button onclick="fetchMinMax()">Check Min & Max</button>
+
+    <p id="status2" class="status"></p>
+    <div id="minResult" class="result" style="display:none;"></div>
+    <div id="maxResult" class="result" style="display:none;"></div>
+  </div>
+
+  <script>
+    const apiKey = "579b464db66ec23bdd000001cdd3946e44ce4aad7209ff7b23ac571b";
+
+    const allStates = [
+      "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi", "Goa",
+      "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka",
+      "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram",
+      "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana",
+      "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Puducherry", "Chandigarh"
+    ];
+
+    allStates.forEach(state => {
+      document.getElementById("state1").innerHTML += `<option value="${state}">${state}</option>`;
+      document.getElementById("state2").innerHTML += `<option value="${state}">${state}</option>`;
+    });
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-content").forEach(div => div.classList.remove("active"));
+      document.querySelectorAll(".nav-tabs button").forEach(btn => btn.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      event.target.classList.add("active");
+    }
+
+    async function populateCommodities(suffix) {
+      const state = document.getElementById(`state${suffix}`).value;
+      const commoditySelect = document.getElementById(`commodity${suffix}`);
+      const status = document.getElementById(`status${suffix}`);
+      commoditySelect.disabled = true;
+      commoditySelect.innerHTML = `<option>-- Loading... --</option>`;
+      status.textContent = "Fetching commodities...";
+
+      try {
+        const url = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${apiKey}&format=json&filters[state]=${encodeURIComponent(state)}&limit=500`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const commodities = [...new Set(data.records.map(r => r.commodity))].sort();
+
+        commoditySelect.innerHTML = `<option value="">-- Select Commodity --</option>`;
+        commodities.forEach(comm => {
+          commoditySelect.innerHTML += `<option value="${comm}">${comm}</option>`;
+        });
+
+        commoditySelect.disabled = false;
+        status.textContent = "Now select a commodity.";
+      } catch (e) {
+        status.textContent = "Error loading commodities.";
+      }
+    }
+
+    async function fetchPrices() {
+      const state = document.getElementById('state1').value;
+      const commodity = document.getElementById('commodity1').value;
+      const status = document.getElementById('status1');
+      const tbody = document.querySelector('#resultTable tbody');
+      tbody.innerHTML = '';
+      status.textContent = "Loading data...";
+
+      if (!state || !commodity) {
+        alert("Please select state and commodity.");
+        return;
+      }
+
+      const url = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${apiKey}&format=json&filters[state]=${encodeURIComponent(state)}&filters[commodity]=${encodeURIComponent(commodity)}&limit=100`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.records.length) {
+          tbody.innerHTML = "<tr><td colspan='8'>No data found.</td></tr>";
+          return;
+        }
+
+        data.records.forEach(r => {
+          const row = `<tr>
+            <td>${r.state}</td>
+            <td>${r.district}</td>
+            <td>${r.market}</td>
+            <td>${r.commodity}</td>
+            <td>${r.variety}</td>
+            <td>${r.min_price}</td>
+            <td>${r.max_price}</td>
+            <td>${r.arrival_date}</td>
+          </tr>`;
+          tbody.innerHTML += row;
+        });
+        status.textContent = "";
+      } catch {
+        status.textContent = "Failed to load price data.";
+      }
+    }
+
+    async function fetchMinMax() {
+      const state = document.getElementById('state2').value;
+      const commodity = document.getElementById('commodity2').value;
+      const status = document.getElementById('status2');
+      const minDiv = document.getElementById('minResult');
+      const maxDiv = document.getElementById('maxResult');
+
+      if (!state || !commodity) {
+        alert("Please select both state and commodity.");
+        return;
+      }
+
+      status.textContent = "Fetching min/max prices...";
+      minDiv.style.display = maxDiv.style.display = "none";
+
+      try {
+        const url = `https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=${apiKey}&format=json&filters[state]=${encodeURIComponent(state)}&filters[commodity]=${encodeURIComponent(commodity)}&limit=500`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data.records.length) {
+          status.textContent = "No data found.";
+          return;
+        }
+
+        const sorted = data.records.sort((a, b) => parseFloat(a.modal_price) - parseFloat(b.modal_price));
+        const min = sorted[0];
+        const max = sorted[sorted.length - 1];
+
+        minDiv.innerHTML = `🔻 <strong>Lowest Price:</strong> ₹${min.modal_price} in ${min.market}, ${min.district}`;
+        maxDiv.innerHTML = `🔺 <strong>Highest Price:</strong> ₹${max.modal_price} in ${max.market}, ${max.district}`;
+
+        minDiv.style.display = maxDiv.style.display = "block";
+        status.textContent = "Done.";
+      } catch {
+        status.textContent = "Error fetching price data.";
+      }
+    }
+
+    // Show logged in user from localStorage
+    document.getElementById("userDisplay").innerText = localStorage.getItem("loggedInUser") || "User";
+  </script>
+</body>
+</html>
